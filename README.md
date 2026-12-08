@@ -1,11 +1,10 @@
 # Gym Class Booking
 
-_TODO: 3–5 sentences. What is the system? Who uses it? Which problem does it solve — how is this done today, and
-what goes wrong?_
+Gym Class Booking — система запису на групові тренування у спортзалі. Коли учасники записуються через чат, тренеру доводиться вручну вести список і стежити, щоб кількість записів не перевищила кількість місць. У системі тренер публікує заняття та вказує кількість місць. Учасник переглядає розклад, записується на заняття або скасовує свій запис.
 
 | | |
 |---|---|
-| **Author** | _TODO: Surname Name, group_ |
+| **Author** | Венгринович Михайло, ІПЗ-31 |
 | **Roles** | _TODO: at least two human roles_ |
 | **Main use case** | _TODO: the use case that you specify in Lab 1 and build in Lab 5_ |
 | **Entity with a life cycle** | _TODO: its name and its states, e.g. Booking: Requested → Confirmed, Cancelled or Completed_ |
