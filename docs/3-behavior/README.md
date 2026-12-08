@@ -1,77 +1,84 @@
-# Lab 3 — Behavior
+# ЛР №3 — Поведінка Gym Class Booking
 
-## Sequence diagram: UC2 Do Something Else
-
-<!-- Replace the title with the number and the name of YOUR main use case — the one you specified in Lab 1. -->
+## Діаграма послідовності: UC2 — Book a Class
 
 ```mermaid
 sequenceDiagram
-    actor User as Role One
-    participant Web as Web App
-    participant API
-    participant DB as Database
-
-    User->>Web: do something
-    Web->>API: POST /things
-    API->>DB: read what the rule needs
-    DB-->>API: rows
-    alt the rule says no
-        API-->>Web: 409 Conflict, with the reason
-        Web-->>User: shows the reason
-    else it is allowed
-        API->>DB: insert the thing
-        DB-->>API: saved
-        API-->>Web: 201 Created, with the thing
-        Web-->>User: shows the result
+    actor M as Member
+    participant W as Web App
+    participant A as Booking API
+    participant D as Database
+    participant E as EmailService
+    M->>W: Записатися на вибране заняття
+    W->>A: POST /bookings
+    A->>D: У транзакції перевірити дубль і місткість та записати, якщо дозволено
+    D-->>A: Результат транзакції
+    alt Є підтверджений запис
+        A-->>W: 409 — уже записані
+        W-->>M: Показати причину відмови
+    else Немає вільних місць
+        A-->>W: 409 — група заповнена
+        W-->>M: Запропонувати інше заняття
+    else Booking збережено
+        A->>E: Надіслати підтвердження
+        E-->>A: Прийнято або сервіс недоступний
+        alt Лист прийнято до надсилання
+            A-->>W: 201 — Booking підтверджено
+            W-->>M: Показати підтвердження
+        else Збій пошти
+            A-->>W: 201 — Booking підтверджено, лист не надіслано
+            W-->>M: Показати підтвердження та попередження
+        end
     end
 ```
 
-How it follows the use case:
-
-| Use case | In the diagram |
+| [Крок ЛР №1](../1-requirements/README.md) | Повідомлення або гілка |
 |---|---|
-| steps _TODO_ | _TODO: which messages_ |
-| extension _TODO_ | _TODO: which branch of `alt`_ |
+| 1. Вибір заняття | Member → Web App → Booking API |
+| 2–4. Перевірки та створення | Booking API запитує Database. Для одного заняття одночасні спроби обробляються послідовно; спочатку перевіряється дубль, потім місткість. У разі відмови новий рядок не створюється. |
+| 2а / 3а. Дубль / немає місць | Перші дві гілки повертають різні причини відмови. |
+| 5 / 5а. Підтвердження | Лише після збереження API звертається до EmailService. Збій пошти не скасовує Booking. |
 
-## State machine: SecondClass
-
-<!-- Replace SecondClass with the name of YOUR entity with a life cycle. -->
+## Діаграма станів одного Booking
 
 ```mermaid
 stateDiagram-v2
-    direction LR
-    [*] --> StateOne : create
-    StateOne --> StateTwo : eventOne [guard] / effect
-    StateOne --> StateFour : eventTwo
-    StateTwo --> StateThree : eventThree
-    StateThree --> [*]
-    StateFour --> [*]
+    [*] --> Confirmed : book
+    Confirmed --> Cancelled : cancel [beforeStart] / saveCancelledAt
+    Confirmed --> Attended : markPresent [sessionEnded]
+    Confirmed --> NoShow : markAbsent [sessionEnded]
+    Cancelled --> [*]
+    Attended --> [*]
+    NoShow --> [*]
 ```
 
-The states are the values of the enumeration in the [class diagram](../2-structure/README.md).
+**beforeStart:** серверний час строго менший за startsAt. Подію cancel подає власник запису. **sessionEnded:** настав кінець заняття (startsAt + durationMinutes). Відмітки подає лише тренер цього заняття. Сам плин часу статусу не змінює. Закінчення життєвого циклу не означає видалення рядка.
 
-## State-event table
+## Таблиця «стан × подія»
 
-Every state meets every event. A cell says what happens: **→ State** (a transition), **reject** (the user gets an
-error, nothing changes), **ignore** (nothing changes, no error) or **n/a** (the event cannot occur in this state).
-No cell stays empty.
+«Відмова» означає, що статус і дані не змінюються. Початкове створення запису показане на діаграмі окремо. Неавторизовані дії відхиляються в усіх станах.
 
-| State \ Event | eventOne | eventTwo | eventThree |
+| Поточний стан | cancel | markPresent | markAbsent |
 |---|---|---|---|
-| **StateOne** | → StateTwo, if the guard holds; else reject | → StateFour | _TODO_ |
-| **StateTwo** | _TODO_ | _TODO_ | → StateThree |
-| **StateThree** | _TODO_ | _TODO_ | _TODO_ |
-| **StateFour** | _TODO_ | _TODO_ | _TODO_ |
+| Confirmed | До початку → Cancelled, зберегти час; інакше відмова | Після завершення або в момент завершення → Attended; раніше відмова | Після завершення або в момент завершення → NoShow; раніше відмова |
+| Cancelled | Відмова | Відмова | Відмова |
+| Attended | Відмова | Відмова | Відмова |
+| NoShow | Відмова | Відмова | Відмова |
 
-## Findings
+## Що виявила перевірка
 
-| # | Cell | What the table showed | Decision |
-|---|---|---|---|
-| **F1** | _TODO: State × event_ | _TODO: what you had not thought about_ | _TODO: what you decided, and what you changed in the diagram_ |
+| Випадок | Рішення та наслідок для моделі |
+|---|---|
+| Confirmed × cancel рівно на початку заняття | Умова строго «раніше». О 18:00 вже не можна скасувати заняття, яке починається о 18:00. Відхилення не означає NoShow: автоматичного переходу на діаграмі немає. |
+| Повторний запис після Cancelled | Нове бронювання створює інший Booking за звичайними правилами. Переходу Cancelled → Confirmed немає; старий запис зберігає час скасування. |
 
-## Tests that follow from the model (optional now — you automate at least one in Lab 5)
+## Приклади для перевірки
 
-| Test | Events | Expected | Covers |
-|---|---|---|---|
-| TC1 | _TODO_ | _TODO_ | the main path |
-| TC2 | _TODO_ | _TODO_ | a "reject" cell |
+Для заняття 18:00–19:00 кожен рядок є незалежним сценарієм.
+
+| Дія | Очікуваний результат |
+|---|---|
+| Власник скасовує підтверджений запис о 17:59 | Cancelled; час скасування записаний; одне місце звільнено. |
+| Власник пробує скасувати о 18:00 | Відмова; залишається Confirmed, час скасування порожній. |
+| Тренер відмічає неявку о 19:00 | Confirmed → NoShow. |
+| Після скасування учасник знову записується до початку, місце є | Новий Booking у Confirmed; старий у Cancelled без змін. |

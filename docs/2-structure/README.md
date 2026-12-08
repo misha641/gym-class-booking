@@ -28,6 +28,7 @@ classDiagram
     }
     class Booking {
         createdAt
+        cancelledAt
         BookingStatus status
     }
     class BookingStatus {
@@ -91,6 +92,7 @@ erDiagram
         integer member_id FK
         integer class_session_id FK
         datetime created_at
+        datetime cancelled_at "nullable"
         text status
     }
 ```
@@ -108,3 +110,5 @@ erDiagram
 | Кількість вільних місць до початку заняття | Окремого стовпця немає | Від місткості віднімаємо кількість записів цього заняття зі статусом `Confirmed`. |
 
 **Що самі ключі не перевірять.** Для [Book a Class](../1-requirements/README.md) недостатньо знати, що учасник і заняття існують. Щоб виконати BR-1, операція запису має перевіряти залишок місць і створювати запис в одній транзакції з послідовною обробкою одночасних спроб на те саме заняття. Інакше двоє можуть зайняти останнє місце. Для BR-2 частковий унікальний індекс на пару `(member_id, class_session_id)` для рядків зі статусом `Confirmed` заборонить подвійний підтверджений запис, але дозволить записатися знову після скасування.
+
+Час скасування (`cancelledAt` / `cancelled_at`) заповнюється лише при переході в `Cancelled`; в інших станах поле порожнє.
