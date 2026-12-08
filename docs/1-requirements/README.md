@@ -1,40 +1,34 @@
-# Lab 1 — Requirements
+# ЛР №1 — Вимоги
 
-## Use case diagram
+![Діаграма варіантів використання Gym Class Booking](use-case-diagram.svg)
 
-![Use case diagram](use-case-diagram.svg)
+[Вихідний код PlantUML](use-case-diagram.puml) · [Бізнес-правила](../../README.md#business-rules)
 
-Source: [use-case-diagram.puml](use-case-diagram.puml)
-
-| Actor | Kind | What they want from the system |
+| Учасник взаємодії | Роль | Мета |
 |---|---|---|
-| **Role One** | primary, a person | _TODO_ |
-| **Role Two** | primary, a person | _TODO_ |
-| **External System** | supporting, an external system | _TODO: what the system uses it for_ |
+| Member | Людина, основний актор | Переглядати розклад, записуватися на заняття та скасовувати власний запис. |
+| Coach | Людина, основний актор | Публікувати заняття, переглядати список учасників та відмічати відвідування. |
+| EmailService | Зовнішній сервіс, допоміжний актор | Доставляти учаснику підтвердження запису електронною поштою. |
 
-## Use case specification: UC2 Do Something Else
+## UC2 — Book a Class
 
-<!-- Replace the title with the number and the name of YOUR main use case — the same name as in the diagram. -->
-
-| Field | Content |
+| Поле | Значення |
 |---|---|
-| **Primary actor** | _TODO: the actor who starts the use case_ |
-| **Level** | user goal |
-| **Precondition** | _TODO: what is already true before the use case starts (for example: the customer is signed in)_ |
-| **Success guarantee** | _TODO: what is true in the system after success — something you could check in the database_ |
+| Основний актор | Member |
+| Рівень | Мета користувача (user goal) |
+| Передумова | Система розпізнала учасника; у розкладі опубліковано майбутнє заняття. |
+| Гарантія успіху | Для цього учасника й заняття збережено один підтверджений Booking зі статусом Confirmed. Кількість підтверджених записів не перевищує кількість місць. |
 
-**Main success scenario**
+### Основний сценарій
 
-1. _TODO: Role One does …_
-2. _TODO: System does …_
-3. _TODO_
-4. _TODO_
-5. _TODO_
+1. Member обирає конкретне заняття (наприклад, бокс у середу о 18:00) і просить записати його.
+2. Система перевіряє, що учасник ще не має підтвердженого запису на це заняття (BR-2).
+3. Система перевіряє, що на занятті залишилося місце (BR-1).
+4. Система зберігає Booking зі статусом Confirmed для цього учасника й заняття. Перевірки та створення запису виконуються як одна операція, щоб двом людям не дісталося одне останнє місце.
+5. Система повідомляє учаснику, що місце за ним закріплено, і надсилає підтвердження через EmailService.
 
-**Extensions**
+### Винятки
 
-- **2a.** _TODO: the condition_:
-  _TODO: what the system does. The use case continues at step … / The use case ends._
-- **4a.** _TODO_
-
-**Words used above.** _TODO (optional): every word that a reader could understand in two ways, with one meaning._
+- **2а — учасник уже записаний.** Система повідомляє «Ви вже записані». Новий Booking не створюється, кількість вільних місць не змінюється. Сценарій завершується.
+- **3а — вільних місць немає.** Система повідомляє, що група заповнена, і пропонує обрати інше заняття. Запис не створюється. Поточна спроба завершується; для іншого заняття учасник починає з кроку 1.
+- **5а — EmailService недоступний.** Система повідомляє, що запис підтверджено, але лист не надіслано. Статус Confirmed зберігається; сценарій завершується без повторного бронювання.
