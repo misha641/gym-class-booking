@@ -2,13 +2,13 @@
 
 Gym Class Booking — система запису на групові тренування у спортзалі. Коли учасники записуються через чат, тренеру доводиться вручну вести список і стежити, щоб кількість записів не перевищила кількість місць. У системі тренер публікує заняття та вказує кількість місць. Учасник переглядає розклад, записується на заняття або скасовує свій запис.
 
-| | |
+| Характеристика | Значення |
 |---|---|
 | **Author** | Венгринович Михайло, ІПЗ-31 |
-| **Roles** | _TODO: at least two human roles_ |
-| **Main use case** | _TODO: the use case that you specify in Lab 1 and build in Lab 5_ |
-| **Entity with a life cycle** | _TODO: its name and its states, e.g. Booking: Requested → Confirmed, Cancelled or Completed_ |
-| **External system** | _TODO: its name (in the code of Lab 5 it may be simulated)_ |
+| **Roles** | Member — учасник; Coach — тренер |
+| **Main use case** | Book a Class — записатися на заняття |
+| **Entity with a life cycle** | Booking — запис на заняття. Початковий стан: Confirmed. Можливі завершення: Cancelled (учасник скасував запис), Attended (відвідав заняття), NoShow (не прийшов). |
+| **External system** | EmailService — надсилає учаснику підтвердження запису. |
 
 ## Labs
 
@@ -24,12 +24,8 @@ How AI was used: [docs/ai-log.md](docs/ai-log.md).
 
 ## Business rules
 
-The rules of your subject area that the system must keep, whoever uses it. Write two in Lab 1; add a row whenever
-you find another one (a guard or a time event of your state machine in Lab 3 is a business rule too).
-
 | # | Rule |
 |---|---|
-| BR-1 | _TODO: e.g. A student has at most one active application — one that is Submitted or Accepted._ |
-| BR-2 | _TODO_ |
+| BR-1 | Кількість підтверджених записів на заняття не може перевищувати кількість місць. |
+| BR-2 | Один учасник може мати не більше одного підтвердженого запису на те саме заняття. |
 
-<!-- Everything marked TODO is yours to replace. When a lab is finished, no TODO is left on its page. -->
