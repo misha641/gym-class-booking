@@ -1,30 +1,29 @@
-workspace "Name of Your System" "One sentence: what the system is for." {
-
+workspace "Gym Class Booking" "Запис на групові тренування" {
     model {
-        roleOne = person "Role One" "What this person wants from the system"
-        roleTwo = person "Role Two" "What this person wants from the system"
-
-        yourSystem = softwareSystem "Name of Your System" "What the system does, in one sentence" {
-            webApp = container "Web App" "What the users see and do here" "HTML, JavaScript" "Browser"
-            api = container "API" "The business rules of the system" "Python"
-            database = container "Database" "What the system remembers" "SQLite" "Database"
+        member = person "Member" "Учасник тренувань"
+        coach = person "Coach" "Тренер заняття"
+        gym = softwareSystem "Gym Class Booking" "Веде розклад, записи та відвідування" {
+            web = container "Web App" "Показує розклад і приймає дії користувачів" "HTML, JavaScript" "Browser"
+            api = container "Booking API" "Перевіряє правила і підтверджує записи" "Python, Flask"
+            db = container "Database" "Зберігає заняття, учасників та їхні записи" "SQLite" "Database"
         }
+        mail = softwareSystem "EmailService" "Зовнішня служба електронної пошти" "External"
 
-        externalSystem = softwareSystem "External System" "What it does for your system" "External"
-
-        roleOne -> webApp "Does something with"
-        roleTwo -> webApp "Does something else with"
-        webApp -> api "Calls" "JSON/HTTP"
-        api -> database "Reads and writes" "SQL"
-        api -> externalSystem "Sends something through" "HTTPS"
+        member -> gym "Обирає заняття і керує власними записами"
+        coach -> gym "Публікує заняття й відмічає відвідування"
+        gym -> mail "Передає підтвердження для надсилання"
+        member -> web "Обирає заняття і керує власними записами"
+        coach -> web "Публікує заняття й відмічає відвідування"
+        web -> api "Надсилає запити та отримує результат" "JSON/HTTPS"
+        api -> db "Перевіряє місця і зберігає записи" "SQL, sqlite3"
+        api -> mail "Передає підтвердження після фіксації запису" "HTTPS"
     }
-
     views {
-        systemContext yourSystem "context" {
+        systemContext gym "context" {
             include *
             autolayout tb
         }
-        container yourSystem "containers" {
+        container gym "containers" {
             include *
             autolayout tb
         }

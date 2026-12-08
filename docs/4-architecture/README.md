@@ -1,34 +1,29 @@
-# Lab 4 — Architecture
+# ЛР №4 — Архітектура Gym Class Booking
 
-The model is one text file: [workspace.dsl](workspace.dsl) (Structurizr DSL). Both pictures below are **views of that
-one model**, exported from it.
+Обидва види побудовано з [однієї моделі Structurizr DSL](workspace.dsl). У контексті система показана як ціле; на другій схемі видно, де виконується перевірка та де зберігається її результат.
 
-## System context view
+## Контекст системи
 
-![System context view](context.svg)
+![Контекст: Member і Coach взаємодіють із Gym Class Booking, яка передає підтвердження в EmailService](context.svg)
 
-## Container view
+## Контейнери
 
-![Container view](containers.svg)
+![Контейнери: Web App передає запит Booking API, який працює з Database та EmailService](containers.svg)
 
-| Container | Technology | What it is responsible for |
+| Контейнер | Технологія | Відповідальність |
 |---|---|---|
-| **Web App** | _TODO_ | _TODO_ |
-| **API** | _TODO_ | _TODO_ |
-| **Database** | _TODO_ | _TODO_ |
+| Web App | HTML, JavaScript | Показує розклад, надсилає вибір учасника, відображає підтвердження або причину відмови. |
+| Booking API | Python, Flask | Перевіряє правила бронювання, керує транзакцією і після її фіксації звертається до EmailService. |
+| Database | SQLite | Зберігає дані моделі ЛР №2 та забезпечує ізоляцію запису. |
 
-## ADR-001 — TODO: the decision, as one short sentence
+## ADR-001 — Підтверджувати місце лише в серверній транзакції
 
-**Status:** accepted
+**Статус:** прийнято.
 
-**Context.** _TODO: the situation that makes a decision necessary, and what makes it hard. Refer to your models:
-a use case step, an extension, a business rule._
+**Контекст.** Двоє учасників бачать одне вільне місце. Кожен браузер правильно показав залишок на момент завантаження, але жоден не знає про наступну дію іншого. За BR-1 кількість підтверджених записів не може перевищувати місткість.
 
-**Decision.** _TODO: what you decided, in the active voice: "The API …"._
+**Рішення.** У сценарії [Book a Class](../3-behavior/README.md) Booking API починає транзакцію SQLite через `BEGIN IMMEDIATE` **до** читання залишку. Отримавши право запису, він перевіряє дубль, порівнює кількість підтверджених записів із місткістю і тільки за наявності місця створює Booking та виконує `COMMIT`. При відмові транзакція завершується без нового рядка. Лист надсилається після фіксації.
 
-**Consequences.**
+**Наслідки.** Коли перший запит забрав останнє місце, другий після отримання права запису бачить актуальний залишок і повертає «Група заповнена». Ціна рішення: у SQLite порядок встановлюється для операцій запису всієї бази, навіть якщо запити стосуються різних занять. Транзакція має бути короткою. Якщо час очікування блокування вичерпано, це тимчасова зайнятість бази, а не доказ відсутності місць.
 
-- ✓ _TODO: what becomes easier or safer_
-- ✗ _TODO: what becomes harder — every real decision has a price_
-
-**Alternatives that were rejected.** _TODO (optional): what else you considered, and why not._
+**Відхилена альтернатива.** Перевіряти залишок лише у Web App або читати його на сервері до транзакції: обидва запити можуть побачити те саме останнє місце. Вебсторінка може підказувати залишок, але не підтверджувати бронювання самостійно.
