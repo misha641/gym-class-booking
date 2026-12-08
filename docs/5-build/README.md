@@ -1,45 +1,57 @@
-# Lab 5 — Build and check
+# ЛР №5 — Реалізація та перевірка Gym Class Booking
 
-## What was built
+**Book a Class (UC2):** учасник записується на бокс через вебсторінку. Booking API перевіряє запит і фіксує Booking у файловій SQLite. Другий запис того самого учасника та спроба зайняти вже заповнену групу відхиляються.
 
-_TODO: one sentence — which use case, from where to where (for example: from an API call down to the database)._
+## Запуск
 
-| File | What it is | Model it follows |
+Потрібні Git і Python 3.12 зі стандартним модулем SQLite. Зовнішніх пакетів немає. Команди виконуються в терміналі (у Windows підійде PowerShell). Якщо команда Python на комп’ютері називається `py` або `python3`, замініть нею `python`.
+
+```sh
+git clone https://github.com/misha641/gym-class-booking.git
+cd gym-class-booking
+python -m unittest discover -s tests -v
+python -m src.api
+```
+
+Відкрити **http://127.0.0.1:8000**. Під час першого запуску створюються два демоучасники, тренер і одне заняття з боксу на завтра з одним вільним місцем. Перемикач учасника заміняє вхід для локальної демонстрації.
+
+| Перевірка на свіжій базі | Запит | HTTP і результат |
 |---|---|---|
-| `src/…` | _TODO_ | _TODO: which diagram or table of Labs 1–4_ |
-| `tests/…` | _TODO_ | _TODO_ |
+| Обрати учасника 1 і натиснути «Записатися» | POST /bookings: `{"member_id":1,"class_session_id":1}` | 201: `{"id":1,"status":"Confirmed","notification":"simulated"}` |
+| Натиснути ще раз | Той самий запит | 409: `{"error":"Ви вже записані"}` |
+| Обрати учасника 2 і натиснути «Записатися» | POST /bookings: `{"member_id":2,"class_session_id":1}` | 409: `{"error":"Група заповнена"}` |
 
-## How to run it
+Для перевірки збереження зупинити сервер через Ctrl+C, виконати `python -m src.api` з тієї самої папки й повторити запит учасника 1. Відмова про дубль підтверджує, що база пережила перезапуск. Файл `gym.sqlite3` локальний. Для незалежної повторної демонстрації у PowerShell перед запуском можна вказати новий шлях: `$env:GYM_DB = "demo2.sqlite3"`. Тести автоматично створюють тимчасові бази.
 
-_TODO: what must be installed (language and version). Then the exact commands, each in its own block._
+## Автомат станів
 
-```bash
-echo "TODO: the command that starts your program"
+Функція [next_status у src/bookings.py](../../src/bookings.py) — єдине місце, яке вирішує, чи дозволено перехід. О 17:59 запис на заняття, що починається о 18:00, можна скасувати; рівно о 18:00 — уже ні. Неявка не встановлюється автоматично.
+
+```python
+def next_status(current, event, now, start, end):
+    if current is None and event == "book" and now < start:
+        return "Confirmed"
+    if current == "Confirmed":
+        if event == "cancel" and now < start:
+            return "Cancelled"
+        if event == "markPresent" and now >= end:
+            return "Attended"
+        if event == "markAbsent" and now >= end:
+            return "NoShow"
+    raise Refused("Перехід заборонено")
 ```
 
-```bash
-echo "TODO: the command that runs your tests"
-```
+## Зіставлення коду з моделями
 
-_TODO: one example of a request and its answer — the main success scenario; and one that is refused._
+| Модель | Де в коді | Висновок і рішення |
+|---|---|---|
+| [ЛР №1](../1-requirements/README.md), UC2: підтвердити запис | [Handler.do_POST](../../src/api.py) → [book](../../src/bookings.py) | Збіг: HTTP 201 лише після запису в базу. |
+| ЛР №1, винятки 2а і 3а | book: перевірки дубля та місткості | Збіг: різні повідомлення, HTTP 409, додаткового рядка немає. |
+| ЛР №1, EmailService | Handler.do_POST: локальне повідомлення в журналі після фіксації | Відсутня реальна доставка та її збій. Залишено імітацію, щоб запуск не потребував ключів чи поштового сервера. |
+| [ЛР №2](../2-structure/README.md), п’ять таблиць, FK та BookingStatus | setup: SQL-схема, CHECK статусу, частковий унікальний індекс | Збіг: база зберігає зв’язки, дозволені статуси та не допускає другого Confirmed для тієї самої пари. |
+| [ЛР №3](../3-behavior/README.md), час і кінцеві стани | next_status; [test_time_and_terminal_states](../../tests/test_booking.py) | Збіг правил: скасування до початку, відмітка після завершення, із кінцевого стану немає переходу. |
+| ЛР №3, скасування й відвідування | У Handler є лише POST /bookings | Відсутні HTTP-операції скасування та відмітки. Правила переходів перевіряються окремо; інтерфейс і збереження цих дій відкладено, бо реалізується один головний сценарій. |
+| [ЛР №4](../4-architecture/README.md), ADR-001 | book: BEGIN IMMEDIATE перед читанням, транзакція до повернення результату | Збіг: два одночасні запити не можуть обидва зайняти останнє місце. |
+| ЛР №4, Web App → Booking API → Database | HTML і JavaScript у src/api.py, локальний HTTP і sqlite3 | Відхилення: замість Flask та HTTPS використано стандартний HTTP-сервер на loopback. Прийнято для локальної лабораторної без залежностей; це не публічне розгортання. |
 
-## The state machine in the code
-
-_TODO: the file and the name of the ONE place where the transitions are decided, and that piece of code (5–15 lines)._
-
-## Code against the models
-
-Each row compares one thing in the models with the code. **Convergence** — the code is as designed.
-**Divergence** — the code has something the models do not. **Absence** — the models have something the code does not.
-Every difference has a decision: fix the code, fix the model, or accept it with a reason.
-
-| # | In the models | In the code | Verdict | Decision |
-|---|---|---|---|---|
-| 1 | _TODO_ | _TODO_ | _TODO_ | _TODO_ |
-| 2 | | | | |
-| 3 | | | | |
-| 4 | | | | |
-| 5 | | | | |
-| 6 | | | | |
-
-**What the comparison showed.** _TODO: two or three sentences._
+**Що показала перевірка.** Головний сценарій працює від браузера до бази. [Тест HTTP](../../tests/test_http.py) зупиняє процес, запускає новий із тим самим файлом і перевіряє відмову в повторному записі. [Доменні тести](../../tests/test_booking.py) окремо перевіряють гонку за останнє місце, переходи станів та відсутність зайвих рядків. Для повної системи ще потрібні реальний EmailService, автентифікація та операції тренера.

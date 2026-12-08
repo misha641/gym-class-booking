@@ -1,3 +1,1 @@
-# src
-
-Your code goes here in Lab 5. Until then this file keeps the folder in the repository.
+Код та інструкція запуску: [ЛР №5](../docs/5-build/README.md).
